@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Exposure Calculator — 露出3要素（EV値連動）計算シミュレーター</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #181b22;
+      --border: #2a2f3d;
+      --text: #e6e8ee;
+      --muted: #8b92a5;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --warn-bg: rgba(245, 158, 11, 0.14);
+      --warn-border: rgba(245, 158, 11, 0.45);
+      --warn-text: #fbbf24;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px 16px 40px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 640px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 4px;
+    }
+
+    header h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    header p {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .ev-badge {
+      background: rgba(59, 130, 246, 0.16);
+      border: 1px solid rgba(59, 130, 246, 0.45);
+      color: #93c5fd;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .base-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 520px) {
+      .base-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .input-group label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .input-row {
+      display: flex;
+      align-items: center;
+      background: #111318;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0 10px;
+      height: 38px;
+    }
+
+    .input-row:focus-within {
+      border-color: var(--accent);
+    }
+
+    .input-row span {
+      color: var(--muted);
+      font-size: 0.85rem;
+      user-select: none;
+    }
+
+    .input-row input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: 600;
+      outline: none;
+      text-align: right;
+      padding: 0 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mode-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 18px;
+      background: #111318;
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .mode-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 8px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .mode-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .slider-block {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .slider-block:first-of-type {
+      border-top: none;
+      padding-top: 0;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    .slider-label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .auto-tag {
+      font-size: 0.7rem;
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    .slider-value {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .exact-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 400;
+      margin-left: 6px;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #282d3b;
+      border-radius: 999px;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      border: 2px solid #fff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    }
+
+    input[type="range"]:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    input[type="range"]:disabled::-webkit-slider-thumb {
+      background: #10b981;
+      cursor: not-allowed;
+    }
+
+    .warning-box {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      font-size: 0.82rem;
+    }
+
+    .warning-box.visible {
+      display: block;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>露出3要素（EV値連動）計算シミュレーター</h1>
+      <p>基準となるExif値（ISO・F値・SS）から同じ明るさ（EV100）を保つカメラ設定を換算</p>
+    </header>
+
+    <!-- 1. 基準露出入力 -->
+    <section class="card">
+      <div class="card-header">
+        <span class="card-title">1. 基準露出（iPhone等のExif値）</span>
+        <span class="ev-badge" id="evDisplay">EV100: 13.4</span>
+      </div>
+      <div class="base-grid">
+        <div class="input-group">
+          <label for="baseISO">基準 ISO感度</label>
+          <div class="input-row">
+            <span>ISO</span>
+            <input type="number" id="baseISO" value="20" min="1" max="102400" step="1">
+          </div>
+        </div>
+        <div class="input-group">
+          <label for="baseF">基準 F値（絞り）</label>
+          <div class="input-row">
+            <span>f /</span>
+            <input type="number" id="baseF" value="1.8" min="0.7" max="64" step="0.1">
+          </div>
+        </div>
+        <div class="input-group">
+          <label for="baseSSDenom">基準 シャッター速度</label>
+          <div class="input-row">
+            <span>1 /</span>
+            <input type="number" id="baseSSDenom" value="666" min="0.01" max="32000" step="any">
+            <span>秒</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 換算先スライダー -->
+    <section class="card">
+      <div class="card-header">
+        <span class="card-title">2. 換算先カメラ設定（1/3段刻み）</span>
+      </div>
+
+      <div class="mode-toggle">
+        <button type="button" class="mode-btn active" id="modeFBtn">F値固定（SSを自動計算）</button>
+        <button type="button" class="mode-btn" id="modeSSBtn">SS固定（F値を自動計算）</button>
+      </div>
+
+      <!-- ISO Slider -->
+      <div class="slider-block">
+        <div class="slider-header">
+          <span class="slider-label">ISO感度</span>
+          <span class="slider-value" id="targetISODisplay">ISO 200</span>
+        </div>
+        <input type="range" id="targetISOSlider" min="0" max="24" value="9">
+      </div>
+
+      <!-- Aperture Slider -->
+      <div class="slider-block">
+        <div class="slider-header">
+          <span class="slider-label">F値（絞り） <span class="auto-tag" id="autoFTag" style="display:none;">自動計算</span></span>
+          <span class="slider-value" id="targetFDisplay">f/1.8</span>
+        </div>
+        <input type="range" id="targetFSlider" min="0" max="24" value="2">
+      </div>
+
+      <!-- Shutter Speed Slider -->
+      <div class="slider-block">
+        <div class="slider-header">
+          <span class="slider-label">シャッタースピード <span class="auto-tag" id="autoSSTag">自動計算</span></span>
+          <span class="slider-value" id="targetSSDisplay">1/6400秒 <span class="exact-sub">(厳密値: 1/6660秒)</span></span>
+        </div>
+        <input type="range" id="targetSSSlider" min="0" max="54" value="53" disabled>
+      </div>
+
+      <div class="warning-box" id="warningBox"></div>
+    </section>
+
+    <footer>
+      EV100 = log2(F² / SS) − log2(ISO / 100) ／ 依存ライブラリなしの単一HTML構成（GitHub Pages対応）
+    </footer>
+  </div>
+
+  <script>
+    const ISO_STEPS = [
+      25, 32, 40, 50, 64, 80, 100, 125, 160, 200, 250, 320,
+      400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000, 5000, 6400
+    ];
+
+    const F_STEPS = [
+      1.4, 1.6, 1.8, 2.0, 2.2, 2.5, 2.8, 3.2, 3.5, 4.0, 4.5, 5.0,
+      5.6, 6.3, 7.1, 8.0, 9.0, 10, 11, 13, 14, 16, 18, 20, 22
+    ];
+
+    const SS_STEPS = [
+      { label: "30秒", sec: 30 },
+      { label: "25秒", sec: 25 },
+      { label: "20秒", sec: 20 },
+      { label: "15秒", sec: 15 },
+      { label: "13秒", sec: 13 },
+      { label: "10秒", sec: 10 },
+      { label: "8秒", sec: 8 },
+      { label: "6秒", sec: 6 },
+      { label: "5秒", sec: 5 },
+      { label: "4秒", sec: 4 },
+      { label: "3.2秒", sec: 3.2 },
+      { label: "2.5秒", sec: 2.5 },
+      { label: "2秒", sec: 2 },
+      { label: "1.6秒", sec: 1.6 },
+      { label: "1.3秒", sec: 1.3 },
+      { label: "1秒", sec: 1 },
+      { label: "0.8秒", sec: 0.8 },
+      { label: "0.6秒", sec: 0.6 },
+      { label: "0.5秒", sec: 0.5 },
+      { label: "0.4秒", sec: 0.4 },
+      { label: "0.3秒", sec: 0.3 },
+      { label: "1/4秒", sec: 1 / 4 },
+      { label: "1/5秒", sec: 1 / 5 },
+      { label: "1/6秒", sec: 1 / 6 },
+      { label: "1/8秒", sec: 1 / 8 },
+      { label: "1/10秒", sec: 1 / 10 },
+      { label: "1/13秒", sec: 1 / 13 },
+      { label: "1/15秒", sec: 1 / 15 },
+      { label: "1/20秒", sec: 1 / 20 },
+      { label: "1/25秒", sec: 1 / 25 },
+      { label: "1/30秒", sec: 1 / 30 },
+      { label: "1/40秒", sec: 1 / 40 },
+      { label: "1/50秒", sec: 1 / 50 },
+      { label: "1/60秒", sec: 1 / 60 },
+      { label: "1/80秒", sec: 1 / 80 },
+      { label: "1/100秒", sec: 1 / 100 },
+      { label: "1/125秒", sec: 1 / 125 },
+      { label: "1/160秒", sec: 1 / 160 },
+      { label: "1/200秒", sec: 1 / 200 },
+      { label: "1/250秒", sec: 1 / 250 },
+      { label: "1/320秒", sec: 1 / 320 },
+      { label: "1/400秒", sec: 1 / 400 },
+      { label: "1/500秒", sec: 1 / 500 },
+      { label: "1/640秒", sec: 1 / 640 },
+      { label: "1/800秒", sec: 1 / 800 },
+      { label: "1/1000秒", sec: 1 / 1000 },
+      { label: "1/1250秒", sec: 1 / 1250 },
+      { label: "1/1600秒", sec: 1 / 1600 },
+      { label: "1/2000秒", sec: 1 / 2000 },
+      { label: "1/2500秒", sec: 1 / 2500 },
+      { label: "1/3200秒", sec: 1 / 3200 },
+      { label: "1/4000秒", sec: 1 / 4000 },
+      { label: "1/5000秒", sec: 1 / 5000 },
+      { label: "1/6400秒", sec: 1 / 6400 },
+      { label: "1/8000秒", sec: 1 / 8000 }
+    ];
+
+    let lockMode = "F"; // "F" = F値固定でSS自動計算, "SS" = SS固定でF値自動計算
+
+    const baseISOEl = document.getElementById("baseISO");
+    const baseFEl = document.getElementById("baseF");
+    const baseSSDenomEl = document.getElementById("baseSSDenom");
+    const evDisplayEl = document.getElementById("evDisplay");
+
+    const modeFBtn = document.getElementById("modeFBtn");
+    const modeSSBtn = document.getElementById("modeSSBtn");
+
+    const targetISOSlider = document.getElementById("targetISOSlider");
+    const targetFSlider = document.getElementById("targetFSlider");
+    const targetSSSlider = document.getElementById("targetSSSlider");
+
+    const targetISODisplay = document.getElementById("targetISODisplay");
+    const targetFDisplay = document.getElementById("targetFDisplay");
+    const targetSSDisplay = document.getElementById("targetSSDisplay");
+
+    const autoFTag = document.getElementById("autoFTag");
+    const autoSSTag = document.getElementById("autoSSTag");
+    const warningBox = document.getElementById("warningBox");
+
+    function formatExactSS(sec) {
+      if (sec >= 1) {
+        return sec >= 10 ? `${sec.toFixed(1)}秒` : `${sec.toFixed(2)}秒`;
+      }
+      const denom = 1 / sec;
+      return `1/${Math.round(denom)}秒`;
+    }
+
+    function findClosestIndexByLog(arr, targetVal, getter = (x) => x) {
+      let bestIdx = 0;
+      let minDiff = Infinity;
+      const targetLog = Math.log2(targetVal);
+      arr.forEach((item, idx) => {
+        const diff = Math.abs(Math.log2(getter(item)) - targetLog);
+        if (diff < minDiff) {
+          minDiff = diff;
+          bestIdx = idx;
+        }
+      });
+      return bestIdx;
+    }
+
+    function setLockMode(mode) {
+      lockMode = mode;
+      if (mode === "F") {
+        modeFBtn.classList.add("active");
+        modeSSBtn.classList.remove("active");
+        targetFSlider.disabled = false;
+        targetSSSlider.disabled = true;
+        autoFTag.style.display = "none";
+        autoSSTag.style.display = "inline-block";
+      } else {
+        modeFBtn.classList.remove("active");
+        modeSSBtn.classList.add("active");
+        targetFSlider.disabled = true;
+        targetSSSlider.disabled = false;
+        autoFTag.style.display = "inline-block";
+        autoSSTag.style.display = "none";
+      }
+      recalculate();
+    }
+
+    function recalculate() {
+      const baseISO = Math.max(1, parseFloat(baseISOEl.value) || 20);
+      const baseF = Math.max(0.1, parseFloat(baseFEl.value) || 1.8);
+      const baseSSDenom = Math.max(0.001, parseFloat(baseSSDenomEl.value) || 666);
+      const baseSS = 1 / baseSSDenom;
+
+      // EV100 = log2(F^2 / SS) - log2(ISO / 100)
+      const ev100 = Math.log2((baseF * baseF) / baseSS) - Math.log2(baseISO / 100);
+      evDisplayEl.textContent = `EV100: ${ev100.toFixed(2)}`;
+
+      const targetISO = ISO_STEPS[parseInt(targetISOSlider.value, 10)];
+      targetISODisplay.textContent = `ISO ${targetISO}`;
+
+      // 目標EV（選択中のISOにおけるEV）
+      const targetEV = ev100 + Math.log2(targetISO / 100);
+
+      warningBox.classList.remove("visible");
+      warningBox.textContent = "";
+
+      if (lockMode === "F") {
+        const targetF = F_STEPS[parseInt(targetFSlider.value, 10)];
+        targetFDisplay.textContent = `f/${targetF}`;
+
+        // 2^targetEV = targetF^2 / exactSS  =>  exactSS = targetF^2 / 2^targetEV
+        const exactSS = (targetF * targetF) / Math.pow(2, targetEV);
+        const closestSSIdx = findClosestIndexByLog(SS_STEPS, exactSS, (s) => s.sec);
+        targetSSSlider.value = closestSSIdx;
+
+        const chosenSS = SS_STEPS[closestSSIdx];
+        targetSSDisplay.innerHTML = `${chosenSS.label} <span class="exact-sub">(厳密値: ${formatExactSS(exactSS)})</span>`;
+
+        if (exactSS < 1 / 8000) {
+          warningBox.textContent = `注意: 適正露出には ${formatExactSS(exactSS)} が必要です。一般的なメカシャッター上限（1/8000秒）を超えるため露出オーバーになります。NDフィルターの使用や絞りを絞る調整が必要です。`;
+          warningBox.classList.add("visible");
+        } else if (exactSS > 30) {
+          warningBox.textContent = `注意: 適正露出には ${formatExactSS(exactSS)} が必要です。通常の30秒制限を超えるためバルブ（BULB）撮影が必要です。`;
+          warningBox.classList.add("visible");
+        }
+      } else {
+        const chosenSS = SS_STEPS[parseInt(targetSSSlider.value, 10)];
+        targetSSDisplay.textContent = chosenSS.label;
+
+        // 2^targetEV = exactF^2 / chosenSS.sec  =>  exactF = sqrt(chosenSS.sec * 2^targetEV)
+        const exactF = Math.sqrt(chosenSS.sec * Math.pow(2, targetEV));
+        const closestFIdx = findClosestIndexByLog(F_STEPS, exactF);
+        targetFSlider.value = closestFIdx;
+
+        const chosenF = F_STEPS[closestFIdx];
+        targetFDisplay.innerHTML = `f/${chosenF} <span class="exact-sub">(厳密値: f/${exactF.toFixed(2)})</span>`;
+
+        if (exactF < 1.4) {
+          warningBox.textContent = `注意: 適正露出には f/${exactF.toFixed(2)} の明るさが必要です。一般的なレンズの開放F値を超えるため露出アンダーになります。ISOを上げるかSSを遅くしてください。`;
+          warningBox.classList.add("visible");
+        } else if (exactF > 22) {
+          warningBox.textContent = `注意: 適正露出には f/${exactF.toFixed(2)} まで絞る必要があります。小絞りボケやF値上限を超えるため、ISOを下げるかSSを速くしてください。`;
+          warningBox.classList.add("visible");
+        }
+      }
+    }
+
+    baseISOEl.addEventListener("input", recalculate);
+    baseFEl.addEventListener("input", recalculate);
+    baseSSDenomEl.addEventListener("input", recalculate);
+
+    targetISOSlider.addEventListener("input", recalculate);
+    targetFSlider.addEventListener("input", recalculate);
+    targetSSSlider.addEventListener("input", recalculate);
+
+    modeFBtn.addEventListener("click", () => setLockMode("F"));
+    modeSSBtn.addEventListener("click", () => setLockMode("SS"));
+
+    // 初期計算
+    recalculate();
+  </script>
+</body>
+</html>
